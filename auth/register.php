@@ -2,9 +2,11 @@
 require_once '../config/kuis_db.php';
 require_once '../middleware/auth_check.php';
 
-// Jika sudah login, redirect ke beranda
+$next = get_safe_redirect_target($_GET['next'] ?? $_POST['next'] ?? 'index.php');
+
+// Jika sudah login, redirect ke halaman tujuan
 if (isset($_SESSION['user_id'])) {
-    header('Location: ../index.php');
+    header('Location: ../' . $next);
     exit();
 }
 
@@ -35,7 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare("INSERT INTO users (nama, email, password, role) VALUES (:nama, :email, :password, 'siswa')");
                     $stmt->execute([':nama' => $nama, ':email' => $email, ':password' => $password]);
-                    header('Location: login.php?registered=1');
+                    $redirectLogin = 'login.php?registered=1' . ($next !== 'index.php' ? '&next=' . urlencode($next) : '');
+                    header('Location: ' . $redirectLogin);
                     exit();
                 } catch (PDOException $e) {
                     error_log("Register error: " . $e->getMessage());
@@ -162,8 +165,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php endif; ?>
 
                     <!-- Registration Form -->
-                    <form method="POST" action="register.php" autocomplete="on">
+                    <form method="POST" action="register.php<?= $next !== 'index.php' ? '?next=' . urlencode($next) : '' ?>" autocomplete="on">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                        <input type="hidden" name="next" value="<?= htmlspecialchars($next) ?>">
                         <div class="form-group">
                             <label for="nama" class="form-label">Nama Lengkap</label>
                             <div class="input-wrapper">
@@ -257,7 +261,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <!-- Footer Link -->
                     <div class="auth-card-footer">
-                        <p>Sudah memiliki akun? <a href="login.php">Masuk di sini</a></p>
+                        <p>Sudah memiliki akun? <a href="login.php<?= $next !== 'index.php' ? '?next=' . urlencode($next) : '' ?>">Masuk di sini</a></p>
                     </div>
                 </div>
             </div>

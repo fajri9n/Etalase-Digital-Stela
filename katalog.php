@@ -53,7 +53,7 @@ foreach ($projects as $pr) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-site-verification" content="qiovdyaGfbvdynF4aamd-JXm0NszbltuhLnDOT2rfzE" />
-    <meta name="description" content="Etalase Digital SMK Telkom Lampung / Stella Maris - Panggung pameran karya inovasi website, aplikasi mobile, UI/UX, desain grafis, dan IoT karya siswa.">
+    <meta name="description" content="Etalase Digital STELLA - Panggung pameran karya inovasi website, aplikasi mobile, UI/UX, desain grafis, dan IoT karya siswa.">
     <meta name="robots" content="index, follow">
     <title>Etalase Digital SMK Telkom Lampung - Panggung Karya & Inovasi Siswa</title>
     <!-- Google Fonts Plus Jakarta Sans -->
@@ -81,7 +81,7 @@ foreach ($projects as $pr) {
             <h1 class="brand-main-title">Stella <span class="brand-gradient-text">Etalase Digital</span></h1>
             <div class="brand-meta-row">
                 <span class="brand-badge-pill">
-                    <span class="brand-live-dot"></span> SMK STELLA MARIS • PUBLIK
+                    <span class="brand-live-dot"></span> STELLA • PUBLIK
                 </span>
             </div>
         </div>
@@ -113,12 +113,15 @@ foreach ($projects as $pr) {
                 </svg>
                 <span>Masuk Akun</span>
             </a>
-            <a href="auth/register.php" class="nav-btn btn-nav-primary" title="Daftar Akun Siswa Baru">
+            <a href="auth/register.php" class="nav-btn btn-nav-secondary" title="Daftar Akun Siswa Baru">
+                <span>Daftar Akun</span>
+            </a>
+            <a href="auth/login.php?next=project_tambah.php" onclick="return openAddProjectPrompt(event)" class="nav-btn btn-nav-primary" title="Login untuk Menambahkan Projek Baru">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                     <line x1="12" y1="5" x2="12" y2="19"></line>
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
-                <span>Daftar Akun Siswa</span>
+                <span>+ Tambah Projek</span>
             </a>
         <?php endif; ?>
     </div>
@@ -138,7 +141,8 @@ foreach ($projects as $pr) {
             <a href="auth/logout.php" class="nav-btn btn-nav-danger"><span>🚪 Logout</span></a>
         <?php else: ?>
             <a href="auth/login.php" class="nav-btn btn-nav-secondary"><span>🔑 Masuk ke Akun</span></a>
-            <a href="auth/register.php" class="nav-btn btn-nav-primary"><span>✨ Daftar Akun Siswa</span></a>
+            <a href="auth/register.php" class="nav-btn btn-nav-secondary"><span>✨ Daftar Akun Siswa</span></a>
+            <a href="auth/login.php?next=project_tambah.php" onclick="return openAddProjectPrompt(event)" class="nav-btn btn-nav-primary"><span>➕ Tambah Projek</span></a>
         <?php endif; ?>
     </div>
 </nav>
@@ -152,7 +156,7 @@ foreach ($projects as $pr) {
                 <span class="badge-dot"></span>
                 <span>PANGGUNG INOVASI & TALENTA DIGITAL</span>
             </div>
-            <h1>Pameran Karya Siswa SMK Stella Maris</h1>
+            <h1>Pameran Karya Siswa STELLA</h1>
             <p>Jelajahi ragam portofolio website, prototipe UI/UX, aplikasi mobile, desain grafis, dan proyek Internet of Things unggulan karya siswa berbakat.</p>
         </div>
 
@@ -174,12 +178,12 @@ foreach ($projects as $pr) {
             </div>
 
             <?php if (!$is_logged_in): ?>
-                <a href="auth/register.php" class="nav-btn btn-nav-primary" style="height: 46px; border-radius: 12px; padding: 0 18px;">
-                    <span>+ Ikut Pamerkan Karya</span>
+                <a href="auth/login.php?next=project_tambah.php" onclick="return openAddProjectPrompt(event)" class="nav-btn btn-nav-primary" style="height: 46px; border-radius: 12px; padding: 0 18px;">
+                    <span>+ Tambah Projek</span>
                 </a>
             <?php else: ?>
                 <a href="project_tambah.php" class="nav-btn btn-nav-primary" style="height: 46px; border-radius: 12px; padding: 0 18px;">
-                    <span>+ Unggah Karya</span>
+                    <span>+ Tambah Projek</span>
                 </a>
             <?php endif; ?>
         </div>
@@ -226,8 +230,8 @@ foreach ($projects as $pr) {
             <p style="color: #64748b; margin-bottom: 25px; font-size: 14px; max-width: 460px; margin-left: auto; margin-right: auto;">
                 Karya inovasi siswa akan segera ditampilkan di halaman pameran publik ini.
             </p>
-            <a href="auth/login.php" class="btn btn-primary" style="padding: 12px 26px; border-radius: 12px; font-size: 14px; font-weight: 700; background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);">
-                Masuk untuk Mengunggah Karya
+            <a href="auth/login.php?next=project_tambah.php" class="btn btn-primary" style="padding: 12px 26px; border-radius: 12px; font-size: 14px; font-weight: 700; background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);">
+                Login untuk Tambah Projek
             </a>
         </div>
     <?php else: ?>
@@ -405,16 +409,16 @@ foreach ($projects as $pr) {
 <div class="project-modal" id="loginPromptModal">
     <div class="project-modal-overlay" onclick="closeLoginPrompt()"></div>
     <div style="position: relative; z-index: 10; background: #ffffff; padding: 36px 32px; border-radius: 22px; max-width: 440px; width: 90%; text-align: center; box-shadow: 0 25px 60px rgba(0,0,0,0.35);">
-        <div style="font-size: 46px; margin-bottom: 12px;">❤️</div>
-        <h3 style="font-size: 19px; font-weight: 800; color: #0f172a; margin: 0 0 8px;">Sukai Karya Ini?</h3>
-        <p style="font-size: 13.5px; color: #64748b; line-height: 1.5; margin: 0 0 24px;">
+        <div id="loginPromptIcon" style="font-size: 46px; margin-bottom: 12px;">❤️</div>
+        <h3 id="loginPromptTitle" style="font-size: 19px; font-weight: 800; color: #0f172a; margin: 0 0 8px;">Sukai Karya Ini?</h3>
+        <p id="loginPromptDesc" style="font-size: 13.5px; color: #64748b; line-height: 1.5; margin: 0 0 24px;">
             Silakan masuk atau daftar akun siswa terlebih dahulu untuk memberikan apresiasi like pada karya inovasi teman-temanmu!
         </p>
         <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
-            <a href="auth/login.php" class="nav-btn btn-nav-primary" style="padding: 11px 22px; font-size: 13.5px; border-radius: 10px;">
+            <a id="loginPromptLoginBtn" href="auth/login.php" class="nav-btn btn-nav-primary" style="padding: 11px 22px; font-size: 13.5px; border-radius: 10px;">
                 Masuk Sekarang
             </a>
-            <a href="auth/register.php" class="nav-btn btn-nav-secondary" style="padding: 11px 20px; font-size: 13.5px; border-radius: 10px;">
+            <a id="loginPromptRegisterBtn" href="auth/register.php" class="nav-btn btn-nav-secondary" style="padding: 11px 20px; font-size: 13.5px; border-radius: 10px;">
                 Daftar Akun
             </a>
         </div>
@@ -583,12 +587,50 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     /* Login Prompt Modal */
-    window.openLoginPrompt = function () {
+    window.openLoginPrompt = function (mode = 'like') {
         const pModal = document.getElementById("loginPromptModal");
+        const iconEl = document.getElementById("loginPromptIcon");
+        const titleEl = document.getElementById("loginPromptTitle");
+        const descEl = document.getElementById("loginPromptDesc");
+        const loginBtn = document.getElementById("loginPromptLoginBtn");
+        const registerBtn = document.getElementById("loginPromptRegisterBtn");
+
+        if (mode === 'add_project') {
+            if (iconEl) iconEl.textContent = "🚀";
+            if (titleEl) titleEl.textContent = "Login untuk Menambah Projek";
+            if (descEl) descEl.textContent = "Silakan login atau daftar akun terlebih dahulu sebelum menambahkan dan memamerkan projek baru ke etalase.";
+            if (loginBtn) {
+                loginBtn.href = "auth/login.php?next=project_tambah.php";
+                loginBtn.textContent = "Login & Tambah Projek";
+            }
+            if (registerBtn) {
+                registerBtn.href = "auth/register.php?next=project_tambah.php";
+                registerBtn.textContent = "Daftar Akun";
+            }
+        } else {
+            if (iconEl) iconEl.textContent = "❤️";
+            if (titleEl) titleEl.textContent = "Sukai Karya Ini?";
+            if (descEl) descEl.textContent = "Silakan masuk atau daftar akun siswa terlebih dahulu untuk memberikan apresiasi like pada karya inovasi teman-temanmu!";
+            if (loginBtn) {
+                loginBtn.href = "auth/login.php";
+                loginBtn.textContent = "Masuk Sekarang";
+            }
+            if (registerBtn) {
+                registerBtn.href = "auth/register.php";
+                registerBtn.textContent = "Daftar Akun";
+            }
+        }
+
         if (pModal) {
             pModal.classList.add("active");
             document.body.style.overflow = "hidden";
         }
+    };
+
+    window.openAddProjectPrompt = function (event) {
+        if (event) event.preventDefault();
+        window.openLoginPrompt('add_project');
+        return false;
     };
 
     window.closeLoginPrompt = function () {

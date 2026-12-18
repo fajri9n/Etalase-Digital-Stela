@@ -1,6 +1,6 @@
 -- --------------------------------------------------------
 -- SQL DATABASE: db_etalase_stella
--- Stella Etalase Digital - SMK Stella Maris / Telkom Lampung
+-- Stella Etalase Digital - STELLA / Telkom Lampung
 -- --------------------------------------------------------
 
 -- Catatan untuk Hosting (InfinityFree/cPanel):

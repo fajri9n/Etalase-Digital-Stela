@@ -634,7 +634,7 @@
                     <button type="button" class="faq-chip" data-question="Cara unggah karya">💡 Cara Unggah Karya</button>
                     <button type="button" class="faq-chip" data-question="Kategori karya apa saja?">🎨 Kategori Karya</button>
                     <button type="button" class="faq-chip" data-question="Bagaimana cara memberi like?">❤️ Cara Memberi Like</button>
-                    <button type="button" class="faq-chip" data-question="Tentang SMK Stella Maris">🏫 Info Sekolah</button>
+                    <button type="button" class="faq-chip" data-question="Tentang STELLA">🏫 Info Sekolah</button>
                     <button type="button" class="faq-chip" data-question="Hubungi Admin">🛡️ Hubungi Admin</button>
                 </div>
             </div>
@@ -835,14 +835,14 @@
 
             if (q.includes("tentang") || q.includes("stella") || q.includes("sekolah") || q.includes("smk")) {
                 return `<b>Tentang Stella Etalase Digital:</b><br><br>
-                Platform pameran karya digital dan portofolio teknologi siswa SMK Stella Maris. Wadah resmi untuk menunjukkan bakat, kreativitas, dan inovasi siswa kepada sekolah, mitra industri, dan dunia.`;
+                    Platform pameran karya digital dan portofolio teknologi siswa STELLA. Wadah resmi untuk menunjukkan bakat, kreativitas, dan inovasi siswa kepada sekolah, mitra industri, dan dunia.`;
             }
 
             if (q.includes("admin") || q.includes("kontak") || q.includes("hubungi") || q.includes("bantuan") || q.includes("superadmin")) {
                 return `<b>Bantuan & Kontak Administrator:</b><br><br>
                 Jika memerlukan bantuan terkait akun, keluhan teknis, atau verifikasi:<br>
                 • Email: <b>admin@stella.sch.id</b><br>
-                • Ruang Pengelola: Lab Komputer SMK Stella Maris.<br>
+                • Ruang Pengelola: Lab Komputer STELLA.<br>
                 • Admin & Super Admin juga dapat memantau aktivitas melalui Panel Admin.`;
             }
 

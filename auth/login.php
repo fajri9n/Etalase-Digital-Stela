@@ -2,22 +2,25 @@
 require_once '../config/kuis_db.php';
 require_once '../middleware/auth_check.php';
 
-// Jika sudah login, redirect langsung ke beranda
+$next = get_safe_redirect_target($_GET['next'] ?? $_POST['next'] ?? 'index.php');
+
+// Jika sudah login, redirect langsung ke halaman tujuan
 if (isset($_SESSION['user_id'])) {
-    header('Location: ../index.php');
+    header('Location: ../' . $next);
     exit();
 }
 
 $csrf_token = generate_csrf_token();
 $error = '';
 $success = '';
+$info = '';
 
 if (isset($_GET['registered'])) {
     $success = "Registrasi berhasil! Silakan login dengan akun Anda.";
-}
-
-if (isset($_GET['reset'])) {
+} elseif (isset($_GET['reset'])) {
     $success = "Password berhasil direset! Silakan login dengan password baru Anda.";
+} elseif ($next === 'project_tambah.php') {
+    $info = "Silakan login terlebih dahulu untuk menambahkan projek baru ke etalase.";
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -39,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_id'] = $user['id'];
                 $_SESSION['nama']    = $user['nama'];
                 $_SESSION['role']    = $user['role'];
-                header('Location: ../index.php');
+                header('Location: ../' . $next);
                 exit();
             } else {
                 $error = "Email atau kata sandi yang Anda masukkan salah!";
@@ -152,6 +155,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
                     <?php endif; ?>
 
+                    <?php if (!empty($info)): ?>
+                        <div class="auth-alert auth-alert-success" role="status">
+                            <svg class="auth-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="16" x2="12" y2="12"></line>
+                                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                            </svg>
+                            <span><?= htmlspecialchars($info) ?></span>
+                        </div>
+                    <?php endif; ?>
+
                     <?php if (!empty($error)): ?>
                         <div class="auth-alert auth-alert-danger" role="alert">
                             <svg class="auth-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -164,8 +178,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php endif; ?>
 
                     <!-- Login Form -->
-                    <form method="POST" action="login.php" autocomplete="on">
+                    <form method="POST" action="login.php<?= $next !== 'index.php' ? '?next=' . urlencode($next) : '' ?>" autocomplete="on">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                        <input type="hidden" name="next" value="<?= htmlspecialchars($next) ?>">
                         <div class="form-group">
                             <label for="email" class="form-label">Alamat Email</label>
                             <div class="input-wrapper">
@@ -234,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <!-- Footer Link -->
                     <div class="auth-card-footer">
-                        <p>Belum memiliki akun? <a href="register.php">Daftar Akun Siswa</a></p>
+                        <p>Belum memiliki akun? <a href="register.php<?= $next !== 'index.php' ? '?next=' . urlencode($next) : '' ?>">Daftar Akun Siswa</a></p>
                     </div>
                 </div>
             </div>

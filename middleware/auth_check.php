@@ -122,11 +122,21 @@ function upload_validated_image($file, $destDir, $prefix, &$error) {
     return $newName;
 }
 
+function get_safe_redirect_target($next, $default = 'index.php') {
+    $allowed = ['index.php', 'katalog.php', 'project_tambah.php', 'profile.php'];
+    $next = trim((string) $next);
+    return in_array($next, $allowed, true) ? $next : $default;
+}
+
 function check_login() {
     if (!isset($_SESSION['user_id'])) {
         $scriptPath = str_replace('\\', '/', $_SERVER['PHP_SELF'] ?? '');
         $inSubfolder = (strpos($scriptPath, '/admin/') !== false);
         $redirectUrl = $inSubfolder ? '../auth/login.php' : 'auth/login.php';
+        $currentPage = basename($scriptPath);
+        if (!$inSubfolder && in_array($currentPage, ['project_tambah.php', 'profile.php'], true)) {
+            $redirectUrl .= '?next=' . urlencode($currentPage);
+        }
         header("Location: $redirectUrl");
         exit();
     }

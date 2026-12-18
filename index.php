@@ -271,7 +271,7 @@ if (isset($_GET['success'])) {
                 <span>KATALOG INOVASI DIGITAL</span>
             </div>
             <h1>Katalog Karya Digital Siswa Stella</h1>
-            <p>Eksplorasi ragam inovasi, portofolio web, dan proyek teknologi unggulan karya siswa berbakat SMK Stella Maris.</p>
+            <p>Eksplorasi ragam inovasi, portofolio web, dan proyek teknologi unggulan karya siswa berbakat STELLA.</p>
         </div>
 
         <div class="showcase-toolbar">
