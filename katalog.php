@@ -53,9 +53,9 @@ foreach ($projects as $pr) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-site-verification" content="qiovdyaGfbvdynF4aamd-JXm0NszbltuhLnDOT2rfzE" />
-    <meta name="description" content="Etalase Digital STELLA - Panggung pameran karya inovasi website, aplikasi mobile, UI/UX, desain grafis, dan IoT karya siswa.">
+    <meta name="description" content="Stella Etalase Digital adalah panggung pameran karya inovasi website, aplikasi mobile, UI/UX, desain grafis, dan IoT karya siswa.">
     <meta name="robots" content="index, follow">
-    <title>Etalase Digital SMK Telkom Lampung - Panggung Karya & Inovasi Siswa</title>
+    <title>Stella Etalase Digital - Katalog Karya Siswa</title>
     <!-- Google Fonts Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
