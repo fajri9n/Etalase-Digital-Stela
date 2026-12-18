@@ -3,7 +3,7 @@ name: Deploy via FTP
 on:
   push:
     branches:
-      - main # ganti sesuai branch utama kamu
+      - main
 
 concurrency:
   group: ftp-deploy-${{ github.ref }}
@@ -16,28 +16,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Opsional: hapus blok Setup & Build ini jika folder hasil build sudah ada di repo
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install dependencies & build
-        run: |
-          npm ci
-          npm run build
-
-      - name: Deploy to FTP (with retry)
-        uses: nick-fields/retry@v3
-        with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 15
-          command: |
-            echo "Running FTP deploy attempt..."
-        # Jika ingin retry langsung pada step deploy, gunakan dua langkah terpisah di bawah ini:
-
       - name: FTP Deploy Attempt 1
         id: deploy_1
         continue-on-error: true
@@ -46,8 +24,8 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./dist/ # ganti sesuai folder output (misal: ./build/, ./public/, atau ./)
-          server-dir: ./public_html/ # ganti sesuai folder tujuan di server
+          local-dir: ./ # atau ./public/ / folder proyekmu
+          server-dir: ./public_html/
           timeout: 300000
           dangerous-clean-slate: false
 
@@ -62,7 +40,7 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./dist/
+          local-dir: ./
           server-dir: ./public_html/
           timeout: 300000
           dangerous-clean-slate: false
