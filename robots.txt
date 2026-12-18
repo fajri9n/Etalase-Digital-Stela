@@ -9,7 +9,7 @@ Disallow: /middleware/
 Disallow: /profile.php
 Disallow: /project_tambah.php
 Disallow: /project_edit.php
-Disallow: /project_hapus.php
+Disallowd: /project_hapus.php
 Disallow: /project_like.php
 
 Sitemap: https://etalase-digital-stela.xo.je/sitemap.xml
