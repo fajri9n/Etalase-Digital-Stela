@@ -6,6 +6,11 @@
  * ==========================================================
  */
 
+$localConfig = __DIR__ . '/local.php';
+if (file_exists($localConfig)) {
+    require_once $localConfig;
+}
+
 $is_remote = (
     (isset($_SERVER['HTTP_HOST']) && (strpos($_SERVER['HTTP_HOST'], 'xo.je') !== false || strpos($_SERVER['HTTP_HOST'], 'epizy') !== false)) ||
     (isset($_SERVER['SERVER_NAME']) && (strpos($_SERVER['SERVER_NAME'], 'xo.je') !== false || strpos($_SERVER['SERVER_NAME'], 'epizy') !== false))
@@ -13,16 +18,16 @@ $is_remote = (
 
 if ($is_remote) {
     // Kredensial Hosting InfinityFree (epizy.com / etalase-digital-stela.xo.je)
-    $host = 'sql112.epizy.com';
-    $db   = 'if0_43361726_db_etalase_stella';
-    $user = 'if0_43361726';
-    $pass = 'EZgIgF2gShM6CV';
+    $host = getenv('DB_HOST') ?: (defined('APP_DB_HOST') ? APP_DB_HOST : 'sql112.epizy.com');
+    $db   = getenv('DB_NAME') ?: (defined('APP_DB_NAME') ? APP_DB_NAME : 'if0_43361726_db_etalase_stella');
+    $user = getenv('DB_USER') ?: (defined('APP_DB_USER') ? APP_DB_USER : 'if0_43361726');
+    $pass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : (defined('APP_DB_PASS') ? APP_DB_PASS : 'EZgIgF2gShM6CV');
 } else {
     // Kredensial Localhost (XAMPP / LAMPP / Dev)
-    $host = 'localhost';
-    $db   = 'db_etalase_stella';
-    $user = 'root';
-    $pass = '';
+    $host = getenv('DB_HOST') ?: 'localhost';
+    $db   = getenv('DB_NAME') ?: 'db_etalase_stella';
+    $user = getenv('DB_USER') ?: 'root';
+    $pass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 }
 
 try {
@@ -61,6 +66,8 @@ try {
         // Abaikan jika izin database hosting membatasi eksekusi DDL
     }
 } catch (PDOException $e) {
-    die("Koneksi database gagal: " . $e->getMessage());
+    error_log("Koneksi database gagal: " . $e->getMessage());
+    http_response_code(500);
+    die("Terjadi kesalahan koneksi server. Silakan coba beberapa saat lagi.");
 }
 ?>

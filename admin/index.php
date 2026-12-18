@@ -11,6 +11,7 @@ if (!$user) {
     exit();
 }
 
+$csrf_token = generate_csrf_token();
 $user_role = $user['role'];
 $is_super_admin = ($user_role === 'super_admin');
 
@@ -110,6 +111,7 @@ $role_badge_class = 'role-badge-' . $user_role;
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard <?= $role_title ?> - Stella Etalase Digital</title>
     <!-- Google Fonts Plus Jakarta Sans -->
@@ -261,7 +263,7 @@ $role_badge_class = 'role-badge-' . $user_role;
                 </svg>
                 <span>Unggah Karya Baru</span>
             </a>
-            <a href="../katalog.php" target="_blank" class="btn-admin-action btn-admin-ghost">
+            <a href="../katalog.php" target="_blank" rel="noopener noreferrer" class="btn-admin-action btn-admin-ghost">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                     <polyline points="15 3 21 3 21 9"></polyline>
@@ -480,7 +482,7 @@ $role_badge_class = 'role-badge-' . $user_role;
                                     <div style="font-weight: 800; color: #0f172a; margin-bottom: 3px; font-size: 14px;">
                                         <?= htmlspecialchars($row['nama_project']) ?>
                                     </div>
-                                    <a href="<?= htmlspecialchars($row['link_project']) ?>" target="_blank" rel="noopener noreferrer" style="font-size: 12px; color: #dc2626; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600;">
+                                    <a href="<?= htmlspecialchars(sanitize_project_url($row['link_project'])) ?>" target="_blank" rel="noopener noreferrer" style="font-size: 12px; color: #dc2626; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600;">
                                         <span>Buka Link Demo</span>
                                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
                                     </a>
@@ -504,14 +506,18 @@ $role_badge_class = 'role-badge-' . $user_role;
                                 </td>
                                 <td style="text-align: center;">
                                     <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
-                                        <a href="../project_edit.php?id=<?= $row['id'] ?>" class="btn-table-action btn-table-edit" title="Edit Karya">
+                                        <a href="../project_edit.php?id=<?= (int) $row['id'] ?>" class="btn-table-action btn-table-edit" title="Edit Karya">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                                             Edit
                                         </a>
-                                        <a href="../project_hapus.php?id=<?= $row['id'] ?>" onclick="return confirm('Apakah Anda yakin ingin menghapus karya ini?')" class="btn-table-action btn-table-delete" title="Hapus Karya">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                            Hapus
-                                        </a>
+                                        <form method="POST" action="../project_hapus.php" style="display: inline; margin: 0;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus karya ini?')">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                            <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                                            <button type="submit" class="btn-table-action btn-table-delete" title="Hapus Karya" style="border: none; cursor: pointer;">
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                                Hapus
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>

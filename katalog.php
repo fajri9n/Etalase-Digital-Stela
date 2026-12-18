@@ -1,8 +1,8 @@
 <?php
-session_start();
 require_once 'config/kuis_db.php';
 require_once 'middleware/auth_check.php';
 
+$csrf_token = generate_csrf_token();
 // Cek apakah ada user yang sedang login
 $current_user_id = $_SESSION['user_id'] ?? 0;
 $is_logged_in = !empty($current_user_id);
@@ -52,6 +52,9 @@ foreach ($projects as $pr) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-site-verification" content="qiovdyaGfbvdynF4aamd-JXm0NszbltuhLnDOT2rfzE" />
+    <meta name="description" content="Etalase Digital SMK Telkom Lampung / Stella Maris - Panggung pameran karya inovasi website, aplikasi mobile, UI/UX, desain grafis, dan IoT karya siswa.">
+    <meta name="robots" content="index, follow">
     <title>Etalase Digital SMK Telkom Lampung - Panggung Karya & Inovasi Siswa</title>
     <!-- Google Fonts Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,7 +64,7 @@ foreach ($projects as $pr) {
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/navbar.css">
     <link rel="stylesheet" href="assets/css/main.css">
-    <link rel="stylesheet" href="assets/css/chatbot.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="assets/css/chatbot.css?v=1.0">
 </head>
 <body>
 
@@ -205,7 +208,7 @@ foreach ($projects as $pr) {
             foreach ($all_categories as $kat_name => $kat_meta): 
                 $count_kat = $category_counts[$kat_name] ?? 0;
             ?>
-                <button type="button" class="category-tab" data-category="<?= htmlspecialchars($kat_name) ?>" onclick="filterByCategory('<?= htmlspecialchars($kat_name) ?>')">
+                <button type="button" class="category-tab" data-category="<?= htmlspecialchars($kat_name) ?>" onclick="filterByCategory(this.dataset.category)">
                     <span class="cat-tab-icon"><?= $kat_meta['icon'] ?></span>
                     <span class="cat-tab-label"><?= htmlspecialchars($kat_name) ?></span>
                     <?php if ($count_kat > 0): ?>
@@ -248,7 +251,7 @@ foreach ($projects as $pr) {
                      data-project-date="<?= date('d M Y', strtotime($p['created_at'])) ?>"
                      data-project-image="uploads/<?= htmlspecialchars($p['gambar'], ENT_QUOTES) ?>"
                      data-project-description="<?= htmlspecialchars($p['deskripsi'], ENT_QUOTES) ?>"
-                     data-project-link="<?= htmlspecialchars($p['link_project'], ENT_QUOTES) ?>"
+                     data-project-link="<?= htmlspecialchars(sanitize_project_url($p['link_project']), ENT_QUOTES) ?>"
                      data-project-likes="<?= $total_likes ?>"
                      data-project-is-liked="<?= $is_liked ? '1' : '0' ?>"
                      data-title="<?= strtolower(htmlspecialchars($p['nama_project'])) ?>"
@@ -307,7 +310,7 @@ foreach ($projects as $pr) {
                         <!-- Card Footer Links & Actions -->
                         <div class="card-footer-row" onclick="event.stopPropagation();">
                             <div class="card-footer-left">
-                                <a href="<?= htmlspecialchars($p['link_project']) ?>" target="_blank" rel="noopener noreferrer" class="card-link-btn">
+                                <a href="<?= htmlspecialchars(sanitize_project_url($p['link_project'])) ?>" target="_blank" rel="noopener noreferrer" class="card-link-btn">
                                     <span>Kunjungi Web</span>
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                         <line x1="7" y1="17" x2="17" y2="7"></line>
@@ -320,9 +323,9 @@ foreach ($projects as $pr) {
                                 <!-- Tombol Like Interaktif -->
                                 <button type="button" 
                                         class="btn-card-like <?= $is_liked ? 'liked' : '' ?>" 
-                                        data-project-id="<?= $p['id'] ?>"
+                                        data-project-id="<?= (int) $p['id'] ?>"
                                         title="<?= $is_liked ? 'Batal Suka' : 'Sukai Karya Ini' ?>"
-                                        onclick="handleLikeClick(event, <?= $p['id'] ?>)">
+                                        onclick="handleLikeClick(event, <?= (int) $p['id'] ?>)">
                                     <svg class="heart-icon" viewBox="0 0 24 24" width="16" height="16" fill="<?= $is_liked ? '#ef4444' : 'none' ?>" stroke="<?= $is_liked ? '#ef4444' : 'currentColor' ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                                     </svg>
@@ -427,6 +430,7 @@ foreach ($projects as $pr) {
 document.addEventListener("DOMContentLoaded", function () {
 
     const isLoggedIn = <?= $is_logged_in ? 'true' : 'false' ?>;
+    const csrfToken = <?= json_encode($csrf_token) ?>;
     let activeCategory = 'all';
     let currentModalProjectId = null;
 
@@ -498,6 +502,7 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
             const formData = new FormData();
             formData.append('project_id', projectId);
+            formData.append('csrf_token', csrfToken);
 
             const res = await fetch('project_like.php', {
                 method: 'POST',
@@ -623,7 +628,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         modalDate.textContent = card.getAttribute("data-project-date");
         modalDesc.textContent = card.getAttribute("data-project-description");
-        modalLink.href = card.getAttribute("data-project-link");
+        const rawLink = card.getAttribute("data-project-link") || "#";
+        modalLink.href = /^https?:\/\//i.test(rawLink) ? rawLink : "#";
 
         const isLiked = card.getAttribute("data-project-is-liked") === "1";
         const totalLikes = parseInt(card.getAttribute("data-project-likes") || "0");

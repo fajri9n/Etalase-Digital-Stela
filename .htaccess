@@ -1,0 +1,32 @@
+# Security Headers & Hardening
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>
+
+# Disable directory browsing safely
+<IfModule mod_autoindex.c>
+    IndexIgnore *
+</IfModule>
+
+# Block direct HTTP access to sensitive files
+<FilesMatch "\.(?i:sql|md|log|env|ini|bak|sh|git.*)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Block access to hidden dotfiles (except .well-known) & sensitive folders
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^\.git - [F,L]
+    RewriteRule ^\.github - [F,L]
+    RewriteRule ^(config|database|middleware)/ - [F,L]
+</IfModule>
+

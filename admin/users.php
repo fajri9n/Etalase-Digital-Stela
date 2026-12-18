@@ -5,62 +5,103 @@ require_once '../middleware/auth_check.php';
 // Memastikan hanya Super Admin yang bisa mengakses halaman ini
 check_role(['super_admin']);
 
+$csrf_token = generate_csrf_token();
 $error = '';
 $success = '';
 
 // Tambah Admin Baru
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tambah_admin'])) {
-    $nama  = trim($_POST['nama'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $pass_raw = $_POST['password'] ?? '';
-
-    if (empty($nama) || empty($email) || empty($pass_raw)) {
-        $error = "Semua bidang formulir admin wajib diisi!";
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = "Format email tidak valid!";
-    } elseif (strlen($pass_raw) < 6) {
-        $error = "Password admin minimal 6 karakter!";
+    if (!verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $error = "Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.";
     } else {
-        // Cek apakah email sudah terdaftar
-        $check = $pdo->prepare("SELECT id FROM users WHERE email = :email");
-        $check->execute([':email' => $email]);
-        if ($check->fetch()) {
-            $error = "Email sudah digunakan oleh user lain!";
+        $nama  = trim($_POST['nama'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $pass_raw = $_POST['password'] ?? '';
+
+        if (empty($nama) || empty($email) || empty($pass_raw)) {
+            $error = "Semua bidang formulir admin wajib diisi!";
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error = "Format email tidak valid!";
+        } elseif (strlen($pass_raw) < 6) {
+            $error = "Password admin minimal 6 karakter!";
         } else {
-            $pass = password_hash($pass_raw, PASSWORD_BCRYPT);
-            try {
-                $stmt = $pdo->prepare("INSERT INTO users (nama, email, password, role) VALUES (:nama, :email, :pass, 'admin')");
-                $stmt->execute([':nama' => $nama, ':email' => $email, ':pass' => $pass]);
-                $success = "Admin baru berhasil ditambahkan!";
-            } catch (PDOException $e) {
-                $error = "Gagal menambahkan admin: " . $e->getMessage();
+            // Cek apakah email sudah terdaftar
+            $check = $pdo->prepare("SELECT id FROM users WHERE email = :email");
+            $check->execute([':email' => $email]);
+            if ($check->fetch()) {
+                $error = "Email sudah digunakan oleh user lain!";
+            } else {
+                $pass = password_hash($pass_raw, PASSWORD_BCRYPT);
+                try {
+                    $stmt = $pdo->prepare("INSERT INTO users (nama, email, password, role) VALUES (:nama, :email, :pass, 'admin')");
+                    $stmt->execute([':nama' => $nama, ':email' => $email, ':pass' => $pass]);
+                    $success = "Admin baru berhasil ditambahkan!";
+                } catch (PDOException $e) {
+                    error_log("Admin add user error: " . $e->getMessage());
+                    $error = "Gagal menambahkan admin. Silakan coba lagi.";
+                }
             }
         }
     }
 }
 
-// Hapus User
-if (isset($_GET['hapus'])) {
-    $id_hapus = (int)$_GET['hapus'];
-    // Cegah menghapus diri sendiri atau super_admin lain
-    if ($id_hapus === (int)$_SESSION['user_id']) {
-        $error = "Anda tidak dapat menghapus akun Anda sendiri!";
+// Reset Password Pengguna oleh Super Admin
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_password'])) {
+    if (!verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $error = "Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.";
     } else {
-        // Hapus file gambar proyek milik user ini terlebih dahulu
-        $stmt_img = $pdo->prepare("SELECT gambar FROM projects WHERE user_id = :id");
-        $stmt_img->execute([':id' => $id_hapus]);
-        $user_imgs = $stmt_img->fetchAll();
-        foreach ($user_imgs as $img) {
-            if (!empty($img['gambar']) && file_exists('../uploads/' . $img['gambar'])) {
-                unlink('../uploads/' . $img['gambar']);
+        $id_reset = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
+        $new_pass = $_POST['new_password'] ?? '';
+
+        if (!$id_reset || $id_reset <= 0) {
+            $error = "ID pengguna tidak valid.";
+        } elseif (strlen($new_pass) < 6) {
+            $error = "Password baru minimal 6 karakter!";
+        } else {
+            try {
+                $hash = password_hash($new_pass, PASSWORD_BCRYPT);
+                $stmt = $pdo->prepare("UPDATE users SET password = :pass WHERE id = :id");
+                $stmt->execute([':pass' => $hash, ':id' => $id_reset]);
+                $success = "Password pengguna berhasil diperbarui.";
+            } catch (PDOException $e) {
+                error_log("Admin reset password error: " . $e->getMessage());
+                $error = "Gagal memperbarui password pengguna.";
             }
         }
-
-        $stmt = $pdo->prepare("DELETE FROM users WHERE id = :id AND role != 'super_admin'");
-        $stmt->execute([':id' => $id_hapus]);
-        header('Location: users.php');
-        exit();
     }
+}
+
+// Hapus User (POST + CSRF)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['hapus_user'])) {
+    if (!verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $error = "Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.";
+    } else {
+        $id_hapus = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
+        if (!$id_hapus || $id_hapus <= 0) {
+            $error = "ID pengguna tidak valid.";
+        } elseif ($id_hapus === (int)$_SESSION['user_id']) {
+            $error = "Anda tidak dapat menghapus akun Anda sendiri!";
+        } else {
+            // Hapus file gambar proyek milik user ini terlebih dahulu
+            $stmt_img = $pdo->prepare("SELECT gambar FROM projects WHERE user_id = :id");
+            $stmt_img->execute([':id' => $id_hapus]);
+            $user_imgs = $stmt_img->fetchAll();
+            foreach ($user_imgs as $img) {
+                if (!empty($img['gambar']) && file_exists('../uploads/' . $img['gambar'])) {
+                    @unlink('../uploads/' . $img['gambar']);
+                }
+            }
+
+            $stmt = $pdo->prepare("DELETE FROM users WHERE id = :id AND role != 'super_admin'");
+            $stmt->execute([':id' => $id_hapus]);
+            header('Location: users.php?deleted=1');
+            exit();
+        }
+    }
+}
+
+if (isset($_GET['deleted'])) {
+    $success = "Pengguna berhasil dihapus beserta karya terkait.";
 }
 
 $users = $pdo->query("SELECT * FROM users ORDER BY role ASC, id ASC")->fetchAll();
@@ -86,6 +127,7 @@ $role_icon = '👑';
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kelola User - Super Admin</title>
     <!-- Modern Typography Google Fonts -->
@@ -231,6 +273,7 @@ $role_icon = '👑';
     <div class="form-container" style="max-width: 100%; margin: 0 0 30px 0;">
         <h2>Tambah Admin Baru</h2>
         <form method="POST" action="users.php">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
                 <div class="form-group" style="margin-bottom: 0;">
                     <label for="nama">Nama Admin</label>
@@ -260,7 +303,7 @@ $role_icon = '👑';
                     <th>Nama</th>
                     <th>Email</th>
                     <th style="width: 140px;">Role</th>
-                    <th style="width: 100px; text-align: center;">Aksi</th>
+                    <th style="width: 240px; text-align: center;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -275,16 +318,21 @@ $role_icon = '👑';
                         </span>
                     </td>
                     <td style="text-align: center;">
-                        <?php if($u['role'] !== 'super_admin' && $u['id'] != $_SESSION['user_id']): ?>
-                            <a href="users.php?hapus=<?= $u['id'] ?>" 
-                               class="btn btn-danger" 
-                               style="padding: 4px 10px; font-size: 12px;" 
-                               onclick="return confirm('Apakah Anda yakin ingin menghapus user ini beserta seluruh karyanya?')">
-                               Hapus
-                            </a>
-                        <?php else: ?>
-                            <span style="color: #adb5bd; font-size: 13px;">-</span>
-                        <?php endif; ?>
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;">
+                            <form method="POST" action="users.php" style="display: inline-flex; gap: 4px; align-items: center; margin: 0;" onsubmit="return confirm('Reset kata sandi akun ini?')">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">
+                                <input type="password" name="new_password" minlength="6" placeholder="Sandi baru" required style="width: 105px; padding: 4px 6px; font-size: 11.5px; border: 1px solid #cbd5e1; border-radius: 4px;">
+                                <button type="submit" name="reset_password" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11.5px; cursor: pointer;">Reset</button>
+                            </form>
+                            <?php if($u['role'] !== 'super_admin' && $u['id'] != $_SESSION['user_id']): ?>
+                                <form method="POST" action="users.php" style="display: inline; margin: 0;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus user ini beserta seluruh karyanya?')">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                    <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">
+                                    <button type="submit" name="hapus_user" class="btn btn-danger" style="padding: 4px 10px; font-size: 12px; border: none; cursor: pointer;">Hapus</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
                     </td>
                 </tr>
                 <?php endforeach; ?>

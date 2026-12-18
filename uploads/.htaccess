@@ -1,0 +1,15 @@
+# Prevent execution of PHP or script files inside uploads
+<FilesMatch "\.(?i:php|phtml|php[0-9]|phar|pl|py|cgi|sh|exe|html|htm|js|svg)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+

@@ -10,12 +10,15 @@ if (!$user) {
     exit();
 }
 
+$csrf_token = generate_csrf_token();
 $success = '';
 $error = '';
 
 // Handle Update Profil
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
-    if ($_POST['action'] === 'update_profile') {
+    if (!verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $error = "Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.";
+    } elseif ($_POST['action'] === 'update_profile') {
         $nama  = trim($_POST['nama'] ?? '');
         $email = trim($_POST['email'] ?? '');
 
@@ -33,32 +36,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $foto_nama = $user['foto'];
 
                 // Cek apakah ada file foto profil yang diunggah
-                if (isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
-                    $allowed_exts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-                    $file_info = pathinfo($_FILES['foto']['name']);
-                    $ext = strtolower($file_info['extension'] ?? '');
-
-                    if (!in_array($ext, $allowed_exts)) {
-                        $error = "Format foto tidak didukung! Gunakan JPG, PNG, WEBP, atau GIF.";
-                    } elseif ($_FILES['foto']['size'] > 5 * 1024 * 1024) {
-                        $error = "Ukuran foto terlalu besar! Maksimal 5MB.";
-                    } else {
-                        if (!is_dir('uploads/avatars')) {
-                            mkdir('uploads/avatars', 0777, true);
+                if (isset($_FILES['foto']) && $_FILES['foto']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $new_avatar_name = upload_validated_image($_FILES['foto'], 'uploads/avatars', 'avatar_', $error);
+                    if ($new_avatar_name !== false) {
+                        // Hapus foto profil lama jika ada
+                        if (!empty($user['foto']) && file_exists('uploads/avatars/' . $user['foto'])) {
+                            @unlink('uploads/avatars/' . $user['foto']);
                         }
-
-                        $new_avatar_name = 'avatar_' . uniqid() . '.' . $ext;
-                        $target_path = 'uploads/avatars/' . $new_avatar_name;
-
-                        if (move_uploaded_file($_FILES['foto']['tmp_name'], $target_path)) {
-                            // Hapus foto profil lama jika ada
-                            if (!empty($user['foto']) && file_exists('uploads/avatars/' . $user['foto'])) {
-                                @unlink('uploads/avatars/' . $user['foto']);
-                            }
-                            $foto_nama = $new_avatar_name;
-                        } else {
-                            $error = "Gagal mengunggah foto profil ke server.";
-                        }
+                        $foto_nama = $new_avatar_name;
                     }
                 }
 
@@ -76,7 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         // Refresh data user
                         $user = get_logged_user($pdo);
                     } catch (PDOException $e) {
-                        $error = "Terjadi kesalahan saat menyimpan profil: " . $e->getMessage();
+                        error_log("Profile update error: " . $e->getMessage());
+                        $error = "Terjadi kesalahan saat menyimpan profil. Silakan coba lagi.";
                     }
                 }
             }
@@ -91,7 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $success = "Foto profil berhasil dihapus dan dikembalikan ke inisial default.";
             $user = get_logged_user($pdo);
         } catch (PDOException $e) {
-            $error = "Gagal menghapus foto profil: " . $e->getMessage();
+            error_log("Avatar delete error: " . $e->getMessage());
+            $error = "Gagal menghapus foto profil. Silakan coba lagi.";
         }
     } elseif ($_POST['action'] === 'update_password') {
         $password_lama       = $_POST['password_lama'] ?? '';
@@ -119,7 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $updatePass->execute([':pass' => $new_hash, ':id' => $user['id']]);
                     $success = "Kata sandi Anda berhasil diperbarui dengan aman!";
                 } catch (PDOException $e) {
-                    $error = "Gagal memperbarui kata sandi: " . $e->getMessage();
+                    error_log("Password update error: " . $e->getMessage());
+                    $error = "Gagal memperbarui kata sandi. Silakan coba lagi.";
                 }
             }
         }
@@ -175,6 +163,7 @@ if ($user_role === 'super_admin') {
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profil Saya - Stella Etalase Digital</title>
     <!-- Google Fonts Plus Jakarta Sans -->
@@ -186,7 +175,7 @@ if ($user_role === 'super_admin') {
     <link rel="stylesheet" href="assets/css/navbar.css">
     <link rel="stylesheet" href="assets/css/main.css">
     <link rel="stylesheet" href="assets/css/profile.css">
-    <link rel="stylesheet" href="assets/css/chatbot.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="assets/css/chatbot.css?v=1.0">
 </head>
 <body>
 
@@ -404,6 +393,7 @@ if ($user_role === 'super_admin') {
             </div>
 
             <form method="POST" action="profile.php" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                 <input type="hidden" name="action" value="update_profile">
 
                 <!-- UPLOAD FOTO PROFIL SECTION -->
@@ -495,6 +485,7 @@ if ($user_role === 'super_admin') {
             </div>
 
             <form method="POST" action="profile.php" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                 <input type="hidden" name="action" value="update_password">
 
                 <!-- Password Lama -->
@@ -596,9 +587,13 @@ if ($user_role === 'super_admin') {
                             <span class="user-project-date">📅 <?= date('d M Y', strtotime($proj['created_at'])) ?></span>
                             
                             <div class="user-project-actions">
-                                <a href="<?= htmlspecialchars($proj['link_project']) ?>" target="_blank" rel="noopener noreferrer" class="btn-action-sm btn-view-sm">Lihat Web</a>
-                                <a href="project_edit.php?id=<?= $proj['id'] ?>" class="btn-action-sm btn-edit-sm">Edit</a>
-                                <a href="project_hapus.php?id=<?= $proj['id'] ?>" onclick="return confirm('Hapus karya ini dari portofolio?')" class="btn-action-sm btn-delete-sm">Hapus</a>
+                                <a href="<?= htmlspecialchars(sanitize_project_url($proj['link_project'])) ?>" target="_blank" rel="noopener noreferrer" class="btn-action-sm btn-view-sm">Lihat Web</a>
+                                <a href="project_edit.php?id=<?= (int) $proj['id'] ?>" class="btn-action-sm btn-edit-sm">Edit</a>
+                                <form method="POST" action="project_hapus.php" style="display: inline; margin: 0;" onsubmit="return confirm('Hapus karya ini dari portofolio?')">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                    <input type="hidden" name="id" value="<?= (int) $proj['id'] ?>">
+                                    <button type="submit" class="btn-action-sm btn-delete-sm" style="border: none; cursor: pointer;">Hapus</button>
+                                </form>
                             </div>
                         </div>
                     </div>

@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /katalog.php
+Disallow: /admin/
+Disallow: /auth/
+Disallow: /config/
+Disallow: /database/
+Disallow: /middleware/
+Disallow: /profile.php
+Disallow: /project_tambah.php
+Disallow: /project_edit.php
+Disallow: /project_hapus.php
+Disallow: /project_like.php
+
+Sitemap: https://etalase-digital-stela.xo.je/sitemap.xml
+

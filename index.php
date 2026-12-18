@@ -1,11 +1,15 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 require_once 'config/kuis_db.php';
 require_once 'middleware/auth_check.php';
 
-check_login();
+// Untuk pengunjung publik & mesin pencari (Googlebot), tampilkan etalase publik langsung (HTTP 200)
+// tanpa redirect paksa ke halaman login yang berisiko terdeteksi sebagai phishing/deceptive.
+if (!isset($_SESSION['user_id'])) {
+    require __DIR__ . '/katalog.php';
+    exit();
+}
+
+$csrf_token = generate_csrf_token();
 
 // Ambil data user yang sedang login
 $user = get_logged_user($pdo);
@@ -88,6 +92,9 @@ if (isset($_GET['success'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-site-verification" content="qiovdyaGfbvdynF4aamd-JXm0NszbltuhLnDOT2rfzE" />
+    <meta name="description" content="Stella Etalase Digital adalah portal resmi pameran karya inovasi teknologi, website, aplikasi mobile, UI/UX, dan proyek siswa.">
+    <meta name="robots" content="index, follow">
     <title>Stella Etalase Digital - Katalog Karya Siswa</title>
     <!-- Modern Typography Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -97,7 +104,7 @@ if (isset($_GET['success'])) {
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/navbar.css">
     <link rel="stylesheet" href="assets/css/main.css">
-    <link rel="stylesheet" href="assets/css/chatbot.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="assets/css/chatbot.css?v=1.0">
 </head>
 <body>
 
@@ -313,7 +320,7 @@ if (isset($_GET['success'])) {
             foreach ($all_categories as $kat_name => $kat_meta): 
                 $count_kat = $category_counts[$kat_name] ?? 0;
             ?>
-                <button type="button" class="category-tab" data-category="<?= htmlspecialchars($kat_name) ?>" onclick="filterByCategory('<?= htmlspecialchars($kat_name) ?>')">
+                <button type="button" class="category-tab" data-category="<?= htmlspecialchars($kat_name) ?>" onclick="filterByCategory(this.dataset.category)">
                     <span class="cat-tab-icon"><?= $kat_meta['icon'] ?></span>
                     <span class="cat-tab-label"><?= htmlspecialchars($kat_name) ?></span>
                     <?php if ($count_kat > 0): ?>
@@ -356,7 +363,7 @@ if (isset($_GET['success'])) {
                      data-project-date="<?= date('d M Y', strtotime($p['created_at'])) ?>"
                      data-project-image="uploads/<?= htmlspecialchars($p['gambar'], ENT_QUOTES) ?>"
                      data-project-description="<?= htmlspecialchars($p['deskripsi'], ENT_QUOTES) ?>"
-                     data-project-link="<?= htmlspecialchars($p['link_project'], ENT_QUOTES) ?>"
+                     data-project-link="<?= htmlspecialchars(sanitize_project_url($p['link_project']), ENT_QUOTES) ?>"
                      data-project-likes="<?= $total_likes ?>"
                      data-project-is-liked="<?= $is_liked ? '1' : '0' ?>"
                      data-title="<?= strtolower(htmlspecialchars($p['nama_project'])) ?>"
@@ -415,7 +422,7 @@ if (isset($_GET['success'])) {
                         <!-- Card Footer Links & Actions -->
                         <div class="card-footer-row" onclick="event.stopPropagation();">
                             <div class="card-footer-left">
-                                <a href="<?= htmlspecialchars($p['link_project']) ?>" target="_blank" rel="noopener noreferrer" class="card-link-btn">
+                                <a href="<?= htmlspecialchars(sanitize_project_url($p['link_project'])) ?>" target="_blank" rel="noopener noreferrer" class="card-link-btn">
                                     <span>Kunjungi Web</span>
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                         <line x1="7" y1="17" x2="17" y2="7"></line>
@@ -428,9 +435,9 @@ if (isset($_GET['success'])) {
                                 <!-- Tombol Like Interaktif -->
                                 <button type="button" 
                                         class="btn-card-like <?= $is_liked ? 'liked' : '' ?>" 
-                                        data-project-id="<?= $p['id'] ?>"
+                                        data-project-id="<?= (int) $p['id'] ?>"
                                         title="<?= $is_liked ? 'Batal Suka' : 'Sukai Karya Ini' ?>"
-                                        onclick="handleLikeClick(event, <?= $p['id'] ?>)">
+                                        onclick="handleLikeClick(event, <?= (int) $p['id'] ?>)">
                                     <svg class="heart-icon" viewBox="0 0 24 24" width="16" height="16" fill="<?= $is_liked ? '#ef4444' : 'none' ?>" stroke="<?= $is_liked ? '#ef4444' : 'currentColor' ?>" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                                     </svg>
@@ -440,13 +447,17 @@ if (isset($_GET['success'])) {
                                 <!-- Hak Akses Edit/Hapus: Owner / Admin / Super Admin -->
                                 <?php if($_SESSION['role'] === 'super_admin' || $_SESSION['role'] === 'admin' || $_SESSION['user_id'] == $p['user_id']): ?>
                                     <div class="card-actions-group">
-                                        <a href="project_edit.php?id=<?= $p['id'] ?>" class="btn-card-edit" title="Edit Karya">
+                                        <a href="project_edit.php?id=<?= (int) $p['id'] ?>" class="btn-card-edit" title="Edit Karya">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                                             Edit
                                         </a>
-                                        <a href="project_hapus.php?id=<?= $p['id'] ?>" onclick="return confirm('Apakah Anda yakin ingin menghapus karya ini?')" class="btn-card-delete" title="Hapus Karya">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                        </a>
+                                        <form method="POST" action="project_hapus.php" style="display: inline; margin: 0;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus karya ini?')">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                            <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
+                                            <button type="submit" class="btn-card-delete" title="Hapus Karya" style="border: none; cursor: pointer;">
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                            </button>
+                                        </form>
                                     </div>
                                 <?php endif; ?>
                             </div>
@@ -526,6 +537,7 @@ if (isset($_GET['success'])) {
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
+    const csrfToken = <?= json_encode($csrf_token) ?>;
     let activeCategory = 'all';
     let currentModalProjectId = null;
 
@@ -593,6 +605,7 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
             const formData = new FormData();
             formData.append('project_id', projectId);
+            formData.append('csrf_token', csrfToken);
 
             const res = await fetch('project_like.php', {
                 method: 'POST',
@@ -712,7 +725,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         modalDate.textContent = card.getAttribute("data-project-date");
         modalDesc.textContent = card.getAttribute("data-project-description");
-        modalLink.href = card.getAttribute("data-project-link");
+        const rawLink = card.getAttribute("data-project-link") || "#";
+        modalLink.href = /^https?:\/\//i.test(rawLink) ? rawLink : "#";
 
         const isLiked = card.getAttribute("data-project-is-liked") === "1";
         const totalLikes = parseInt(card.getAttribute("data-project-likes") || "0");

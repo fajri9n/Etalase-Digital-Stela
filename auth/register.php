@@ -1,6 +1,6 @@
 <?php
-session_start();
 require_once '../config/kuis_db.php';
+require_once '../middleware/auth_check.php';
 
 // Jika sudah login, redirect ke beranda
 if (isset($_SESSION['user_id'])) {
@@ -8,33 +8,39 @@ if (isset($_SESSION['user_id'])) {
     exit();
 }
 
+$csrf_token = generate_csrf_token();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nama     = trim($_POST['nama'] ?? '');
-    $email    = trim($_POST['email'] ?? '');
-    $password_raw = $_POST['password'] ?? '';
-
-    if (empty($nama) || empty($email) || empty($password_raw)) {
-        $error = "Semua bidang wajib diisi!";
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = "Format email tidak valid!";
-    } elseif (strlen($password_raw) < 6) {
-        $error = "Password minimal 6 karakter!";
+    if (!verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $error = "Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.";
     } else {
-        // Cek apakah email sudah terdaftar
-        $check = $pdo->prepare("SELECT id FROM users WHERE email = :email");
-        $check->execute([':email' => $email]);
-        if ($check->fetch()) {
-            $error = "Email sudah terdaftar, silakan gunakan email lain atau login.";
+        $nama     = trim($_POST['nama'] ?? '');
+        $email    = trim($_POST['email'] ?? '');
+        $password_raw = $_POST['password'] ?? '';
+
+        if (empty($nama) || empty($email) || empty($password_raw)) {
+            $error = "Semua bidang wajib diisi!";
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error = "Format email tidak valid!";
+        } elseif (strlen($password_raw) < 6) {
+            $error = "Password minimal 6 karakter!";
         } else {
-            $password = password_hash($password_raw, PASSWORD_BCRYPT);
-            try {
-                $stmt = $pdo->prepare("INSERT INTO users (nama, email, password, role) VALUES (:nama, :email, :password, 'siswa')");
-                $stmt->execute([':nama' => $nama, ':email' => $email, ':password' => $password]);
-                header('Location: login.php?registered=1');
-                exit();
-            } catch (PDOException $e) {
-                $error = "Terjadi kesalahan pada sistem: " . $e->getMessage();
+            // Cek apakah email sudah terdaftar
+            $check = $pdo->prepare("SELECT id FROM users WHERE email = :email");
+            $check->execute([':email' => $email]);
+            if ($check->fetch()) {
+                $error = "Email sudah terdaftar, silakan gunakan email lain atau login.";
+            } else {
+                $password = password_hash($password_raw, PASSWORD_BCRYPT);
+                try {
+                    $stmt = $pdo->prepare("INSERT INTO users (nama, email, password, role) VALUES (:nama, :email, :password, 'siswa')");
+                    $stmt->execute([':nama' => $nama, ':email' => $email, ':password' => $password]);
+                    header('Location: login.php?registered=1');
+                    exit();
+                } catch (PDOException $e) {
+                    error_log("Register error: " . $e->getMessage());
+                    $error = "Terjadi kesalahan pada sistem. Silakan coba beberapa saat lagi.";
+                }
             }
         }
     }
@@ -44,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registrasi Siswa - Stella Etalase Digital</title>
     <!-- Google Fonts Plus Jakarta Sans -->
@@ -156,6 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <!-- Registration Form -->
                     <form method="POST" action="register.php" autocomplete="on">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                         <div class="form-group">
                             <label for="nama" class="form-label">Nama Lengkap</label>
                             <div class="input-wrapper">

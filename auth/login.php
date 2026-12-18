@@ -1,6 +1,6 @@
 <?php
-session_start();
 require_once '../config/kuis_db.php';
+require_once '../middleware/auth_check.php';
 
 // Jika sudah login, redirect langsung ke beranda
 if (isset($_SESSION['user_id'])) {
@@ -8,6 +8,7 @@ if (isset($_SESSION['user_id'])) {
     exit();
 }
 
+$csrf_token = generate_csrf_token();
 $error = '';
 $success = '';
 
@@ -20,24 +21,29 @@ if (isset($_GET['reset'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email    = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
-
-    if (empty($email) || empty($password)) {
-        $error = "Email dan password wajib diisi!";
+    if (!verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $error = "Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.";
     } else {
-        $stmt = $pdo->prepare("SELECT * FROM users WHERE email = :email");
-        $stmt->execute([':email' => $email]);
-        $user = $stmt->fetch();
+        $email    = trim($_POST['email'] ?? '');
+        $password = $_POST['password'] ?? '';
 
-        if ($user && password_verify($password, $user['password'])) {
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['nama']    = $user['nama'];
-            $_SESSION['role']    = $user['role'];
-            header('Location: ../index.php');
-            exit();
+        if (empty($email) || empty($password)) {
+            $error = "Email dan password wajib diisi!";
         } else {
-            $error = "Email atau kata sandi yang Anda masukkan salah!";
+            $stmt = $pdo->prepare("SELECT * FROM users WHERE email = :email");
+            $stmt->execute([':email' => $email]);
+            $user = $stmt->fetch();
+
+            if ($user && password_verify($password, $user['password'])) {
+                session_regenerate_id(true);
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['nama']    = $user['nama'];
+                $_SESSION['role']    = $user['role'];
+                header('Location: ../index.php');
+                exit();
+            } else {
+                $error = "Email atau kata sandi yang Anda masukkan salah!";
+            }
         }
     }
 }
@@ -46,6 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="id">
 <head>
     <meta name="google-site-verification" content="qiovdyaGfbvdynF4aamd-JXm0NszbltuhLnDOT2rfzE" />
+    <meta name="robots" content="noindex, nofollow">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Stella Etalase Digital</title>
@@ -158,6 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <!-- Login Form -->
                     <form method="POST" action="login.php" autocomplete="on">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                         <div class="form-group">
                             <label for="email" class="form-label">Alamat Email</label>
                             <div class="input-wrapper">

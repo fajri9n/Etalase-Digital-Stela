@@ -10,43 +10,33 @@ if (!$user) {
     exit();
 }
 
+$csrf_token = generate_csrf_token();
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nama_project = trim($_POST['nama_project'] ?? '');
-    $kategori     = trim($_POST['kategori'] ?? 'Web Design');
-    $deskripsi    = trim($_POST['deskripsi'] ?? '');
-    $link_project = trim($_POST['link_project'] ?? '');
-
-    // Validasi daftar kategori
-    $valid_categories = array_keys(get_project_categories());
-    if (!in_array($kategori, $valid_categories)) {
-        $kategori = 'Web Design';
-    }
-
-    if (empty($nama_project) || empty($deskripsi) || empty($link_project)) {
-        $error = "Semua bidang teks wajib diisi!";
-    } elseif (!isset($_FILES['gambar']) || $_FILES['gambar']['error'] !== UPLOAD_ERR_OK) {
-        $error = "Gambar sampul karya wajib diunggah!";
+    if (!verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $error = "Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.";
     } else {
-        $allowed_exts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-        $file_info = pathinfo($_FILES['gambar']['name']);
-        $ext = strtolower($file_info['extension'] ?? '');
+        $nama_project = trim($_POST['nama_project'] ?? '');
+        $kategori     = trim($_POST['kategori'] ?? 'Web Design');
+        $deskripsi    = trim($_POST['deskripsi'] ?? '');
+        $link_project = trim($_POST['link_project'] ?? '');
 
-        if (!in_array($ext, $allowed_exts)) {
-            $error = "Format gambar tidak didukung! Gunakan format JPG, PNG, WEBP, atau GIF.";
-        } elseif ($_FILES['gambar']['size'] > 5 * 1024 * 1024) {
-            $error = "Ukuran gambar terlalu besar! Maksimal 5MB.";
+        // Validasi daftar kategori
+        $valid_categories = array_keys(get_project_categories());
+        if (!in_array($kategori, $valid_categories, true)) {
+            $kategori = 'Web Design';
+        }
+
+        if (empty($nama_project) || empty($deskripsi) || empty($link_project)) {
+            $error = "Semua bidang teks wajib diisi!";
+        } elseif (!validate_project_url($link_project)) {
+            $error = "Tautan proyek harus berupa URL yang valid dengan awalan http:// atau https://!";
+        } elseif (!isset($_FILES['gambar']) || $_FILES['gambar']['error'] !== UPLOAD_ERR_OK) {
+            $error = "Gambar sampul karya wajib diunggah!";
         } else {
-            // Pastikan folder uploads tersedia
-            if (!is_dir('uploads')) {
-                mkdir('uploads', 0777, true);
-            }
-
-            $new_name = uniqid('project_', true) . '.' . $ext;
-            $destination = 'uploads/' . $new_name;
-
-            if (move_uploaded_file($_FILES['gambar']['tmp_name'], $destination)) {
+            $new_name = upload_validated_image($_FILES['gambar'], 'uploads', 'project_', $error);
+            if ($new_name !== false) {
                 try {
                     $stmt = $pdo->prepare("INSERT INTO projects (user_id, nama_project, kategori, deskripsi, gambar, link_project) 
                                            VALUES (:user_id, :nama, :kat, :desk, :img, :link)");
@@ -61,10 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: index.php?success=1');
                     exit();
                 } catch (PDOException $e) {
-                    $error = "Gagal menyimpan karya ke database: " . $e->getMessage();
+                    @unlink('uploads/' . $new_name);
+                    error_log("Project create error: " . $e->getMessage());
+                    $error = "Gagal menyimpan karya ke database. Silakan coba lagi.";
                 }
-            } else {
-                $error = "Gagal mengunggah file gambar ke server. Pastikan folder uploads dapat ditulis.";
             }
         }
     }
@@ -95,6 +85,7 @@ if ($user_role === 'super_admin') {
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tambah Karya - Stella Etalase Digital</title>
     <!-- Modern Typography Google Fonts -->
@@ -106,7 +97,7 @@ if ($user_role === 'super_admin') {
     <link rel="stylesheet" href="assets/css/navbar.css">
     <link rel="stylesheet" href="assets/css/main.css">
     <link rel="stylesheet" href="assets/css/form.css">
-    <link rel="stylesheet" href="assets/css/chatbot.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="assets/css/chatbot.css?v=1.0">
 </head>
 <body>
 
@@ -254,6 +245,7 @@ if ($user_role === 'super_admin') {
 
         <!-- Form Tambah Karya -->
         <form action="project_tambah.php" method="POST" enctype="multipart/form-data" id="projectForm">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             
             <!-- Judul Karya -->
             <div class="form-group">

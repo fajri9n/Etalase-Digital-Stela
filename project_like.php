@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once 'config/kuis_db.php';
 require_once 'middleware/auth_check.php';
 
@@ -25,6 +24,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     if ($is_ajax) {
         http_response_code(405);
         echo json_encode(['success' => false, 'message' => 'Metode request tidak diizinkan.']);
+        exit();
+    } else {
+        header('Location: index.php');
+        exit();
+    }
+}
+
+$csrf_token = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+if (!verify_csrf_token($csrf_token)) {
+    if ($is_ajax) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Token keamanan tidak valid. Silakan muat ulang halaman.']);
         exit();
     } else {
         header('Location: index.php');
@@ -97,16 +108,17 @@ try {
         ]);
         exit();
     } else {
-        header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? 'index.php'));
+        header('Location: index.php');
         exit();
     }
 } catch (PDOException $e) {
+    error_log("Project like error: " . $e->getMessage());
     if ($is_ajax) {
         http_response_code(500);
         header('Content-Type: application/json');
         echo json_encode([
             'success' => false,
-            'message' => 'Terjadi kesalahan sistem saat memproses like: ' . $e->getMessage()
+            'message' => 'Terjadi kesalahan sistem saat memproses like.'
         ]);
         exit();
     } else {
