@@ -19,6 +19,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: /htdocs/
+          timeout: 120000
           exclude: |
             **/.git*
             **/.git*/**
@@ -28,5 +29,7 @@ jobs:
             screenshot/**
             screnshot/**
             uploads/**
+            node_modules/**
+            vendor/**
             README.md
             LInk-Publik.md
